@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Modul-Konfigurator</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --border:rgba(255,255,255,.10);
+      --border2:rgba(255,255,255,.18);
+      --txt:#e9f0ff;
+      --muted:rgba(233,240,255,.72);
+      --ok:#34d399;
+      --warn:#fbbf24;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif;
+      background:
+        radial-gradient(1000px 600px at 10% 10%, rgba(125,211,252,.16), transparent 60%),
+        radial-gradient(800px 500px at 90% 0%, rgba(167,139,250,.12), transparent 55%),
+        var(--bg);
+      color:var(--txt);
+    }
+    .wrap{max-width:1200px;margin:0 auto;padding:28px 18px 120px;}
+    header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;}
+    h1{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:.2px;}
+    .sub{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.4;max-width:75ch;}
+    .top-actions{display:flex;gap:10px;align-items:center;}
+    .btn{
+      appearance:none;border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      color:var(--txt);padding:10px 12px;border-radius:12px;cursor:pointer;
+      font-weight:700;font-size:13px;box-shadow: 0 6px 18px rgba(0,0,0,.25);
+    }
+    .btn:hover{border-color:var(--border2)}
+    .btn:active{transform: translateY(1px)}
+
+    .grid{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;align-items:start;}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+
+    .col{
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      padding:14px;
+      box-shadow: var(--shadow);
+      min-height: 220px;
+    }
+    .col h2{margin:2px 0 10px;font-size:16px;letter-spacing:.2px;}
+    .hint{color:var(--muted);font-size:12px;margin:0 0 12px;line-height:1.35;}
+
+    .section{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);}
+    .section:first-of-type{margin-top:0;padding-top:0;border-top:none;}
+    .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;font-size:13px;color:rgba(233,240,255,.90);font-weight:900;}
+    .chip{font-size:11px;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.12);color:rgba(233,240,255,.85);background: rgba(255,255,255,.04);white-space:nowrap;}
+
+    .tiles{display:grid;grid-template-columns:1fr;gap:10px;}
+
+    .tile{
+      position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;
+      padding:12px 12px;border-radius: 16px;border:1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      cursor:pointer;user-select:none;
+      transition: transform .06s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+    }
+    .tile:hover{border-color: rgba(125,211,252,.35);box-shadow: 0 10px 24px rgba(0,0,0,.32);}
+    .tile:active{transform: translateY(1px)}
+    .tile .left{display:flex;flex-direction:column;gap:3px;min-width:0;}
+    .tile .name{font-weight:900;font-size:14px;letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+    .tile .meta{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+    .price{font-weight:1000;font-size:14px;white-space:nowrap;padding-left:10px;color: rgba(233,240,255,.95);}
+
+    /* Invisible inputs (we still toggle via JS) */
+    .tile input{position:absolute;inset:0;opacity:0;pointer-events:none;}
+
+    .tile.selected{
+      border-color: rgba(52,211,153,.45);
+      background: linear-gradient(180deg, rgba(52,211,153,.14), rgba(255,255,255,.02));
+    }
+    .tile.selected::after{
+      content:"✓";position:absolute;top:10px;right:10px;width:22px;height:22px;display:grid;place-items:center;
+      border-radius:999px;background: rgba(52,211,153,.18);border:1px solid rgba(52,211,153,.45);
+      color: rgba(219,255,239,.98);font-weight:1000;font-size:13px;
+    }
+
+    /* NEW: we don't kill clicks; we only grey out, and JS disables inputs */
+    .disabled{
+      opacity:.55;
+      filter:saturate(.7);
+    }
+
+    .summary{
+      position:fixed;left:0;right:0;bottom:0;
+      background: linear-gradient(180deg, rgba(15,22,32,.30), rgba(15,22,32,.92));
+      backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255,255,255,.10);
+      padding:14px 12px;z-index: 50;
+    }
+    .summary-inner{
+      max-width:1200px;margin:0 auto;
+      display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;
+    }
+    .sum-left{min-width:280px;flex:1 1 520px;display:flex;flex-direction:column;gap:8px;}
+    .sum-title{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:1000;letter-spacing:.2px;}
+    .sum-title .small{font-size:12px;color:var(--muted);font-weight:800;}
+    .picked{display:flex;flex-wrap:wrap;gap:8px;}
+    .pill{
+      display:inline-flex;gap:8px;align-items:center;padding:8px 10px;border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);background: rgba(255,255,255,.04);
+      font-size:12px;color: rgba(233,240,255,.92);max-width:100%;
+    }
+    .pill .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:520px;}
+    .pill .pprice{color: rgba(233,240,255,.85);font-weight:1000;white-space:nowrap;}
+    .sum-right{flex:0 0 auto;min-width:260px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+    .total{font-size:26px;font-weight:1000;letter-spacing:.2px;display:flex;gap:10px;align-items:baseline;justify-content:flex-end;white-space:nowrap;}
+    .total .label{font-size:12px;color:var(--muted);font-weight:900;text-transform:uppercase;letter-spacing:.14em;}
+
+    .badge-required{
+      display:inline-flex;align-items:center;gap:8px;font-size:12px;padding:8px 10px;border-radius:12px;
+      border:1px solid rgba(251,191,36,.35);background: rgba(251,191,36,.12);
+      color: rgba(255,238,199,.95);font-weight:900;
+    }
+    .badge-required span{
+      font-weight:1000;background: rgba(251,191,36,.20);border:1px solid rgba(251,191,36,.35);
+      padding:2px 8px;border-radius:999px;
+    }
+    .mini{font-size:11px;color:rgba(233,240,255,.65);}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Modul-Konfigurator</h1>
+        <p class="sub">
+          1) <b>Basis</b> auswählen (Pflicht) → 2) Module anklicken (optional) → <b>Gesamt-VK</b> wird live berechnet.
+          <br /><span class="mini">Hormone: Es ist <b>nur eine</b> Hormon-Option auswählbar.</span>
+        </p>
+      </div>
+      <div class="top-actions">
+        <button class="btn" id="btnReset">Auswahl zurücksetzen</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Spalte 1: Basis -->
+      <section class="col" aria-label="Basis">
+        <h2>Basis</h2>
+        <p class="hint">Pflicht: genau <b>1</b> auswählen.</p>
+        <div class="section">
+          <div class="section-title">
+            <span>Basis-Module</span>
+            <span class="chip">Pflicht</span>
+          </div>
+          <div class="tiles" id="basisTiles"></div>
+        </div>
+      </section>
+
+      <!-- Spalte 2: Module -->
+      <section class="col disabled" aria-label="Module">
+        <h2>Module</h2>
+        <p class="hint">Optional: beliebig kombinierbar. (Wird nach Basis-Auswahl freigeschaltet.)</p>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Zusatzprofile</span>
+            <span class="chip">Optional</span>
+          </div>
+          <div class="tiles" id="moduleTiles"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Hormone (nur 1 wählbar)</span>
+            <span class="chip">1 von 3</span>
+          </div>
+          <div class="tiles" id="hormoneTiles"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>Weitere Module</span>
+            <span class="chip">Optional</span>
+          </div>
+          <div class="tiles" id="moreTiles"></div>
+        </div>
+      </section>
+
+      <!-- Spalte 3: Einzelparameter -->
+      <section class="col disabled" aria-label="Einzelparameter">
+        <h2>Einzelparameter</h2>
+        <p class="hint">Optional: einzeln zukreuzbar.</p>
+        <div class="section">
+          <div class="section-title">
+            <span>Beispiele</span>
+            <span class="chip">Optional</span>
+          </div>
+          <div class="tiles" id="singleTiles"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Sticky Summary -->
+  <div class="summary" role="region" aria-label="Zwischensumme">
+    <div class="summary-inner">
+      <div class="sum-left">
+        <div class="sum-title">
+          <div>
+            <div style="font-size:14px;font-weight:1000;">Ihre Auswahl</div>
+            <div class="small" id="statusText">Bitte Basis auswählen.</div>
+          </div>
+          <div id="requiredBadge" class="badge-required"><span>!</span> Basis fehlt</div>
+        </div>
+        <div class="picked" id="pickedList"></div>
+      </div>
+
+      <div class="sum-right">
+        <div class="total">
+          <span class="label">Gesamt VK</span>
+          <span id="totalValue">0,00&nbsp;€</span>
+        </div>
+        <div class="mini" id="noteText">Zwischensumme wird live aktualisiert.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const DATA = {
+  basis: [
+    { id: "basis_i",  name: "Basis I",  price: 270.00, meta: "Überschrift + VK" },
+    { id: "basis_ii", name: "Basis II", price: 340.00, meta: "Überschrift + VK" },
+  ],
+  modules: [
+    { id: "muede_sd_klein", name: "Müde / Schilddrüse klein", price: 60.00, meta: "Zusatzprofil" },
+    { id: "darm",           name: "Darm",                    price: 150.00, meta: "Zusatzprofil" },
+    { id: "entgift_leber",  name: "Entgiftung / Leber tief", price: 87.00, meta: "Zusatzprofil" },
+    { id: "herz",           name: "Herz / Kreislauf",        price: 130.00, meta: "Zusatzprofil" },
+    { id: "immun",          name: "Immun",                   price: 60.00, meta: "Zusatzprofil" },
+    { id: "diabetes",       name: "Diabetes",                price: 76.00, meta: "Zusatzprofil" },
+    { id: "osteo",          name: "Osteo",                   price: 100.00, meta: "Zusatzprofil" },
+  ],
+  hormones: [
+    { id: "hormon_gross", name: "Hormon groß",        price: 200.00, meta: "Hormone (1 wählbar)" },
+    { id: "hormone_frau", name: "Hormone Frau klein", price: 82.00,  meta: "Hormone (1 wählbar)" },
+    { id: "hormone_mann", name: "Hormone Mann klein", price: 95.00,  meta: "Hormone (1 wählbar)" },
+  ],
+  more: [
+    { id: "vitamine",   name: "Vitamine",   price: 300.00, meta: "Modul" },
+    { id: "aminogramm", name: "Aminogramm", price: 105.00, meta: "Modul" },
+    { id: "omega_36",   name: "Omega 3/6",  price: 84.00,  meta: "Modul" },
+  ],
+  singles: [
+    { id: "dao",               name: "DAO",              price: 31.00,  meta: "Einzelparameter" },
+    { id: "schilddruese_plus", name: "Schilddrüse PLUS", price: 100.00, meta: "Einzelparameter" },
+  ],
+};
+
+const state = { basisId: null, selected: new Set(), hormoneId: null };
+
+function formatEUR(n){
+  return Number(n || 0).toLocaleString("de-DE", { style:"currency", currency:"EUR" });
+}
+function allItems(){ return [...DATA.basis,...DATA.modules,...DATA.hormones,...DATA.more,...DATA.singles]; }
+function findItem(id){ return allItems().find(x => x.id === id); }
+
+function createTile(item, type, groupName=""){
+  const label = document.createElement("label");
+  label.className = "tile";
+  label.dataset.id = item.id;
+
+  const input = document.createElement("input");
+  input.type = type;
+  input.value = item.id;
+  if(type === "radio") input.name = groupName;
+
+  input.addEventListener("change", () => onToggle(item.id, type, groupName));
+
+  const left = document.createElement("div");
+  left.className = "left";
+  left.innerHTML = `<div class="name">${item.name}</div><div class="meta">${item.meta || ""}</div>`;
+
+  const pr = document.createElement("div");
+  pr.className = "price";
+  pr.textContent = formatEUR(item.price);
+
+  label.appendChild(input);
+  label.appendChild(left);
+  label.appendChild(pr);
+
+  // robust: click on tile triggers toggle unless disabled
+  label.addEventListener("click", (e) => {
+    e.preventDefault(); // prevent label default weirdness in some browsers
+    if(input.disabled) return;
+    if(type === "checkbox") input.checked = !input.checked;
+    else input.checked = true;
+    input.dispatchEvent(new Event("change", { bubbles:true }));
+  });
+
+  return label;
+}
+
+function setNonBasisEnabled(enabled){
+  const moduleCol = document.querySelector('[aria-label="Module"]');
+  const singleCol = document.querySelector('[aria-label="Einzelparameter"]');
+
+  // only visual grey-out
+  moduleCol.classList.toggle("disabled", !enabled);
+  singleCol.classList.toggle("disabled", !enabled);
+
+  // IMPORTANT: actually disable/enable inputs
+  const inputs = document.querySelectorAll('#moduleTiles input, #hormoneTiles input, #moreTiles input, #singleTiles input');
+  inputs.forEach(i => i.disabled = !enabled);
+}
+
+function onToggle(id, type, groupName){
+  if(groupName === "basis"){
+    state.basisId = id;
+    setNonBasisEnabled(true);
+  } else if(groupName === "hormones"){
+    state.hormoneId = id;
+  } else {
+    if(state.selected.has(id)) state.selected.delete(id);
+    else state.selected.add(id);
+  }
+  render();
+}
+
+function getTotal(){
+  let sum = 0;
+  if(state.basisId) sum += Number(findItem(state.basisId)?.price || 0);
+  if(state.hormoneId) sum += Number(findItem(state.hormoneId)?.price || 0);
+  for(const id of state.selected) sum += Number(findItem(id)?.price || 0);
+  return sum;
+}
+
+function renderVisualSelection(){
+  document.querySelectorAll("#basisTiles .tile").forEach(tile => {
+    const id = tile.dataset.id;
+    const sel = state.basisId === id;
+    tile.classList.toggle("selected", sel);
+    tile.querySelector("input").checked = sel;
+  });
+
+  document.querySelectorAll("#moduleTiles .tile, #moreTiles .tile, #singleTiles .tile").forEach(tile => {
+    const id = tile.dataset.id;
+    const sel = state.selected.has(id);
+    tile.classList.toggle("selected", sel);
+    tile.querySelector("input").checked = sel;
+  });
+
+  document.querySelectorAll("#hormoneTiles .tile").forEach(tile => {
+    const id = tile.dataset.id;
+    const sel = state.hormoneId === id;
+    tile.classList.toggle("selected", sel);
+    tile.querySelector("input").checked = sel;
+  });
+}
+
+function makePill(name, price){
+  const pill = document.createElement("div");
+  pill.className = "pill";
+  pill.innerHTML = `<span class="pname">${name}</span><span class="pprice">${formatEUR(price)}</span>`;
+  return pill;
+}
+
+function renderPickedList(){
+  const picked = document.getElementById("pickedList");
+  picked.innerHTML = "";
+
+  if(state.basisId){
+    const b = findItem(state.basisId);
+    picked.appendChild(makePill(b.name, b.price));
+  }
+  if(state.hormoneId){
+    const h = findItem(state.hormoneId);
+    picked.appendChild(makePill(h.name, h.price));
+  }
+
+  const ordered = [...DATA.modules, ...DATA.more, ...DATA.singles].filter(x => state.selected.has(x.id));
+  ordered.forEach(it => picked.appendChild(makePill(it.name, it.price)));
+
+  if(!state.basisId && !state.hormoneId && ordered.length === 0){
+    const empty = document.createElement("div");
+    empty.className = "pill";
+    empty.style.opacity = ".85";
+    empty.innerHTML = `<span class="pname">Noch keine Auswahl.</span>`;
+    picked.appendChild(empty);
+  }
+}
+
+function renderStatus(){
+  const statusText = document.getElementById("statusText");
+  const requiredBadge = document.getElementById("requiredBadge");
+  if(!state.basisId){
+    statusText.textContent = "Bitte zuerst Basis I oder Basis II wählen.";
+    requiredBadge.style.display = "inline-flex";
+  } else {
+    statusText.textContent = `Basis gewählt: ${findItem(state.basisId).name}.`;
+    requiredBadge.style.display = "none";
+  }
+}
+
+function render(){
+  renderVisualSelection();
+  renderPickedList();
+  renderStatus();
+  document.getElementById("totalValue").textContent = formatEUR(getTotal());
+}
+
+function resetAll(){
+  state.basisId = null;
+  state.hormoneId = null;
+  state.selected.clear();
+  setNonBasisEnabled(false);
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function mount(){
+  const basisTiles = document.getElementById("basisTiles");
+  const moduleTiles = document.getElementById("moduleTiles");
+  const hormoneTiles = document.getElementById("hormoneTiles");
+  const moreTiles = document.getElementById("moreTiles");
+  const singleTiles = document.getElementById("singleTiles");
+
+  DATA.basis.forEach(x => basisTiles.appendChild(createTile(x, "radio", "basis")));
+  DATA.modules.forEach(x => moduleTiles.appendChild(createTile(x, "checkbox")));
+  DATA.hormones.forEach(x => hormoneTiles.appendChild(createTile(x, "radio", "hormones")));
+  DATA.more.forEach(x => moreTiles.appendChild(createTile(x, "checkbox")));
+  DATA.singles.forEach(x => singleTiles.appendChild(createTile(x, "checkbox")));
+
+  document.getElementById("btnReset").addEventListener("click", resetAll);
+
+  setNonBasisEnabled(false);
+  render();
+}
+
+mount();
+</script>
+</body>
+</html>
